@@ -1,0 +1,163 @@
+@import 'leaflet/dist/leaflet.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-inter: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --bg-primary: #F7F8F7;
+  --bg-secondary: #FFFFFF;
+  --bg-tertiary: #F0F2F0;
+  --surface-card: #FFFFFF;
+  --surface-hover: #F2F5F3;
+
+  --text-primary: #15191D;
+  --text-secondary: #5A6571;
+  --text-tertiary: #8A96A3;
+  --text-inverse: #FFFFFF;
+
+  --border-subtle: #E8ECEA;
+  --border-strong: #D1D7D4;
+
+  --accent-electric: #16A36A;
+  --accent-electric-hover: #138959;
+  --accent-electric-subtle: #E8F5EF;
+
+  --status-available: #16A36A;
+  --status-pending: #D97706;
+  --status-booked: #DC2626;
+}
+
+.dark {
+  --bg-primary: #0F1215;
+  --bg-secondary: #15191D;
+  --bg-tertiary: #1C2228;
+  --surface-card: #181D22;
+  --surface-hover: #212830;
+
+  --text-primary: #F3F5F7;
+  --text-secondary: #94A1B0;
+  --text-tertiary: #626F7E;
+  --text-inverse: #0F1215;
+
+  --border-subtle: #252D36;
+  --border-strong: #333D48;
+
+  --accent-electric: #16A36A;
+  --accent-electric-hover: #1AB577;
+  --accent-electric-subtle: rgba(22, 163, 106, 0.15);
+
+  --status-available: #10B981;
+  --status-pending: #F59E0B;
+  --status-booked: #EF4444;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(140, 150, 160, 0.25);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 150, 160, 0.4);
+}
+
+/* Hide scrollbar for clean horizontal pill strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom pulse animations for map pins */
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+/* Leaflet tweaks for ultra clean map appearance */
+.leaflet-container {
+  font-family: inherit;
+  background-color: #F2F4F3 !important;
+  outline: none;
+}
+.dark .leaflet-container {
+  background-color: #12161A !important;
+}
+
+/* Styling for OpenStreetMap tiles: sleek, minimal, zero watermark */
+.leaflet-tile-pane {
+  filter: contrast(95%) brightness(98%) saturate(75%);
+}
+.dark .leaflet-tile-pane {
+  filter: brightness(0.65) invert(1) contrast(2.5) hue-rotate(200deg) saturate(0.25) brightness(0.8);
+}
+.leaflet-control-zoom {
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+}
+.leaflet-control-zoom a {
+  background-color: var(--surface-card) !important;
+  color: var(--text-primary) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+.leaflet-popup-content-wrapper {
+  background-color: var(--surface-card) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 12px !important;
+  padding: 0 !important;
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.15) !important;
+}
+.leaflet-popup-content {
+  margin: 0 !important;
+}
+.leaflet-popup-tip {
+  background-color: var(--surface-card) !important;
+}
