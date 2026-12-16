@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Zap,
@@ -17,8 +17,16 @@ import {
   ToggleLeft,
   ToggleRight,
   ArrowUpRight,
+  KeyRound,
+  Lock,
+  XCircle,
+  Car,
+  Play,
+  Phone,
+  Square,
 } from 'lucide-react';
 import { useVoltStore } from '@/lib/store';
+import { Booking } from '@/lib/types';
 
 const MONTHLY_EARNINGS = [
   { month: 'Jun', amount: 14200, sessions: 22 },
@@ -37,10 +45,38 @@ const PAYOUTS_HISTORY = [
 ];
 
 export default function HostDashboardPage() {
-  const { chargers, bookings } = useVoltStore();
+  const { bookings, activeSession, verifyGateOtp, startSession, endSession, tickSession } = useVoltStore();
   const [isActiveListing, setIsActiveListing] = useState(true);
   const [operatingStart, setOperatingStart] = useState('07:00');
   const [operatingEnd, setOperatingEnd] = useState('22:00');
+  const [cardOtps, setCardOtps] = useState<Record<string, string>>({});
+  const [otpResult, setOtpResult] = useState<{
+    ok: boolean;
+    message: string;
+    booking?: Booking;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!activeSession) return;
+    const interval = setInterval(() => {
+      tickSession();
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [activeSession, tickSession]);
+
+  const incomingBookings = bookings.filter(
+    (b) => b.status === 'confirmed' || b.status === 'active'
+  );
+
+  const handleVerifyForBooking = (e: React.FormEvent, bookingId: string) => {
+    e.preventDefault();
+    const entered = cardOtps[bookingId] || '';
+    const res = verifyGateOtp(entered, bookingId, true);
+    setOtpResult(res);
+    if (res.ok) {
+      setCardOtps((prev) => ({ ...prev, [bookingId]: '' }));
+    }
+  };
 
   // Days active
   const [activeDays, setActiveDays] = useState<string[]>([
@@ -119,6 +155,196 @@ export default function HostDashboardPage() {
             4.96
           </div>
           <span className="text-[11px] text-charcoal-400">52 verified driver reviews</span>
+        </div>
+      </div>
+
+      {/* Driver Arrival & Gate OTP Verification */}
+      <div className="bg-white dark:bg-charcoal-900 rounded-card border border-softgrey-border dark:border-softgrey-borderDark shadow-soft p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-softgrey-border dark:border-softgrey-borderDark pb-5">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-electric" />
+              <h2 className="font-display font-bold text-lg sm:text-xl text-charcoal dark:text-white">
+                Booked EV Drivers & Gate OTP Start
+              </h2>
+            </div>
+            <p className="text-xs text-charcoal-500 dark:text-charcoal-400">
+              View prepaid driver bookings, call on arrival, and enter the driver&apos;s 6-digit OTP to confirm identity and start charging immediately.
+            </p>
+          </div>
+
+          <Link
+            href="/dashboard"
+            className="text-xs font-semibold text-electric hover:underline shrink-0"
+          >
+            Open Driver Dashboard →
+          </Link>
+        </div>
+
+        {/* Live Charging Session Banner on Host Side */}
+        {activeSession && (
+          <div className="p-5 rounded-card bg-charcoal text-white dark:bg-charcoal-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs font-semibold text-electric">
+                <span className="w-2 h-2 rounded-full bg-electric animate-ping" />
+                <span>CHARGING SERVICE IN PROGRESS</span>
+              </div>
+              <p className="text-sm font-bold">{activeSession.chargerTitle}</p>
+              <p className="text-xs text-charcoal-300 font-mono">
+                Elapsed: {Math.floor(activeSession.elapsedSeconds / 60)}m {activeSession.elapsedSeconds % 60}s • {activeSession.energyDeliveredKwh} kWh ({activeSession.currentPowerKw} kW)
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={endSession}
+              className="px-4 py-2 rounded-pill bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center gap-1.5 self-start md:self-auto"
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+              <span>End Charging & Issue Receipt</span>
+            </button>
+          </div>
+        )}
+
+        {otpResult && (
+          <div
+            className={`p-4 rounded-card border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+              otpResult.ok
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-800 dark:text-red-300'
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              {otpResult.ok ? (
+                <CheckCircle2 className="w-4 h-4 text-electric shrink-0 mt-0.5" />
+              ) : (
+                <XCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              )}
+              <div className="space-y-0.5">
+                <p className="font-semibold">{otpResult.message}</p>
+                {otpResult.ok && otpResult.booking && (
+                  <p className="text-[11px] opacity-80">
+                    Booking {otpResult.booking.bookingCode} • Prepaid ₹{otpResult.booking.totalAmount} ({otpResult.booking.paymentMethod}) • Host net: ₹{otpResult.booking.hostEarnings}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Incoming Driver Queue */}
+        <div className="space-y-3">
+          <span className="text-xs font-semibold uppercase tracking-wider text-charcoal-400 block">
+            Booked EV Drivers ({incomingBookings.length})
+          </span>
+
+          {incomingBookings.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {incomingBookings.map((b) => (
+                <div
+                  key={b.id}
+                  className="p-5 rounded-card bg-offwhite-100 dark:bg-charcoal-800/60 border border-softgrey-border dark:border-softgrey-borderDark flex flex-col justify-between gap-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display font-bold text-sm text-charcoal dark:text-white">
+                          {b.driverName}
+                        </span>
+                        {b.status === 'active' ? (
+                          <span className="px-2 py-0.5 rounded-pill bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold">
+                            Service Active
+                          </span>
+                        ) : b.otpVerifiedByHost ? (
+                          <span className="px-2 py-0.5 rounded-pill bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[10px] font-semibold">
+                            OTP Verified
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-pill bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-semibold">
+                            Awaiting Arrival OTP
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-pill bg-white dark:bg-charcoal-900 border border-softgrey-border dark:border-softgrey-borderDark text-[10px] font-semibold text-charcoal-600 dark:text-charcoal-300">
+                          Prepaid ₹{b.totalAmount}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-charcoal-500 flex items-center gap-1.5">
+                        <Car className="w-3.5 h-3.5 text-charcoal-400" />
+                        <span>{b.vehicleModel}</span>
+                      </p>
+                      <p className="text-[11px] text-charcoal-500">
+                        {b.chargerTitle} • {b.slot.date} ({b.slot.startTime}–{b.slot.endTime})
+                      </p>
+                    </div>
+
+                    <div className="text-right shrink-0 space-y-1">
+                      <a
+                        href={`tel:${b.driverPhone.replace(/\s+/g, '')}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-white dark:bg-charcoal-900 border border-softgrey-border dark:border-softgrey-borderDark text-[11px] font-semibold text-charcoal dark:text-white hover:border-charcoal-400 transition-colors"
+                      >
+                        <Phone className="w-3 h-3 text-electric" />
+                        <span>Call Driver</span>
+                      </a>
+                      <div className="text-[10px] text-charcoal-400 font-mono">
+                        {b.driverPhone}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Rapido-style per-booking OTP input */}
+                  {b.status === 'confirmed' && !b.otpVerifiedByHost ? (
+                    <form
+                      onSubmit={(e) => handleVerifyForBooking(e, b.id)}
+                      className="flex items-center gap-2 pt-3 border-t border-softgrey-border/70 dark:border-softgrey-borderDark/70"
+                    >
+                      <div className="relative flex-1">
+                        <Lock className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={cardOtps[b.id] || ''}
+                          onChange={(e) =>
+                            setCardOtps((prev) => ({
+                              ...prev,
+                              [b.id]: e.target.value.toUpperCase(),
+                            }))
+                          }
+                          placeholder="Ask driver for OTP (e.g. 5093)"
+                          aria-label={`Enter OTP for ${b.driverName}`}
+                          className="w-full pl-8 pr-3 py-2 rounded-btn bg-white dark:bg-charcoal-900 border border-softgrey-border dark:border-softgrey-borderDark text-xs font-mono font-bold tracking-wider text-charcoal dark:text-white placeholder:font-sans placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:border-charcoal dark:focus:border-white"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="px-3.5 py-2 rounded-pill bg-charcoal text-white dark:bg-white dark:text-charcoal text-[11px] font-semibold hover:opacity-90 transition-opacity shrink-0"
+                      >
+                        Verify & Start Service
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-softgrey-border/70 dark:border-softgrey-borderDark/70 text-xs">
+                      <span className="font-mono font-semibold text-electric text-[11px]">
+                        OTP {b.bookingCode} Verified ✓ • Your payout: ₹{b.hostEarnings}
+                      </span>
+                      {b.status === 'confirmed' && !activeSession && (
+                        <button
+                          type="button"
+                          onClick={() => startSession(b.id)}
+                          className="px-3 py-1.5 rounded-pill bg-electric hover:bg-electric-hover text-white text-[11px] font-semibold flex items-center gap-1"
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>Start Service</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="p-6 text-center rounded-card bg-offwhite-100 dark:bg-charcoal-800/40 text-xs text-charcoal-400">
+              No pending driver arrivals right now.
+            </div>
+          )}
         </div>
       </div>
 

@@ -172,6 +172,7 @@ function BookingContent() {
       status: 'confirmed',
       createdAt: new Date().toISOString(),
       paymentMethod,
+      otpVerifiedByHost: false,
     };
 
     addBooking(newBooking);
@@ -665,7 +666,7 @@ function BookingContent() {
               Slot Reserved Successfully!
             </h2>
             <p className="text-xs sm:text-sm text-charcoal-500 dark:text-charcoal-400">
-              Share your 6-digit booking code with the host upon arrival at the gate.
+              Share this booking code with the host upon arrival — the host enters it in the Host Portal to confirm your identity and unlock the charger.
             </p>
           </div>
 

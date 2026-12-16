@@ -93,6 +93,8 @@ export interface Booking {
   status: 'confirmed' | 'active' | 'completed' | 'cancelled';
   createdAt: string;
   paymentMethod: 'UPI' | 'Card';
+  otpVerifiedByHost?: boolean;
+  otpVerifiedAt?: string;
 }
 
 export interface ActiveSession {

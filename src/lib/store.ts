@@ -2,6 +2,22 @@ import { create } from 'zustand';
 import { Charger, Booking, ActiveSession, FilterState, AreaName, DisputeTicket } from './types';
 import { INITIAL_CHARGERS } from './data/chargers';
 
+const syncChannel =
+  typeof window !== 'undefined' && 'BroadcastChannel' in window
+    ? new BroadcastChannel('voltshare_state_sync')
+    : null;
+
+function broadcastState(payload: {
+  bookings?: Booking[];
+  activeSession?: ActiveSession | null;
+}) {
+  try {
+    syncChannel?.postMessage(payload);
+  } catch {
+    // Ignore broadcast failures
+  }
+}
+
 interface VoltStore {
   // Theme
   isDarkMode: boolean;
@@ -38,6 +54,15 @@ interface VoltStore {
   // Actions
   addBooking: (booking: Booking) => void;
   cancelBooking: (bookingId: string) => void;
+  verifyGateOtp: (
+    enteredOtp: string,
+    targetBookingId?: string,
+    autoStart?: boolean
+  ) => {
+    ok: boolean;
+    message: string;
+    booking?: Booking;
+  };
   startSession: (bookingId: string) => void;
   endSession: () => void;
   tickSession: () => void;
@@ -88,6 +113,7 @@ const INITIAL_BOOKINGS: Booking[] = [
     status: 'confirmed',
     createdAt: new Date().toISOString(),
     paymentMethod: 'UPI',
+    otpVerifiedByHost: false,
   },
   {
     id: 'bk-902',
@@ -116,6 +142,7 @@ const INITIAL_BOOKINGS: Booking[] = [
     status: 'completed',
     createdAt: new Date(Date.now() - 172800000).toISOString(),
     paymentMethod: 'UPI',
+    otpVerifiedByHost: true,
   },
 ];
 
@@ -210,19 +237,95 @@ export const useVoltStore = create<VoltStore>((set, get) => ({
   activeSession: null,
   disputes: INITIAL_DISPUTES,
 
-  addBooking: (booking) =>
-    set((state) => ({ bookings: [booking, ...state.bookings] })),
+  addBooking: (booking) => {
+    set((state) => ({ bookings: [booking, ...state.bookings] }));
+    broadcastState({ bookings: get().bookings });
+  },
 
-  cancelBooking: (bookingId) =>
+  cancelBooking: (bookingId) => {
     set((state) => ({
       bookings: state.bookings.map((b) =>
         b.id === bookingId ? { ...b, status: 'cancelled' } : b
       ),
-    })),
+    }));
+    broadcastState({ bookings: get().bookings });
+  },
+
+  verifyGateOtp: (enteredOtp, targetBookingId, autoStart = true) => {
+    const cleanInput = enteredOtp.trim().toUpperCase().replace(/^VS-?/, '');
+    if (!cleanInput || cleanInput.length < 4) {
+      return {
+        ok: false,
+        message: 'Enter the 4-digit booking code (e.g. VS-5093 or 5093).',
+      };
+    }
+
+    const candidates = get().bookings.filter(
+      (b) =>
+        b.status === 'confirmed' &&
+        (!targetBookingId || b.id === targetBookingId)
+    );
+
+    const matched = candidates.find(
+      (b) => b.bookingCode.toUpperCase().replace(/^VS-?/, '') === cleanInput
+    );
+
+    if (!matched) {
+      return {
+        ok: false,
+        message: targetBookingId
+          ? 'OTP does not match this driver reservation. Please re-check with the driver.'
+          : 'Invalid OTP code. No confirmed reservation matches this code — deny gate entry.',
+      };
+    }
+
+    const verifiedAt = new Date().toISOString();
+    const shouldStartNow = autoStart && !get().activeSession;
+
+    const updatedBooking: Booking = {
+      ...matched,
+      otpVerifiedByHost: true,
+      otpVerifiedAt: verifiedAt,
+      status: shouldStartNow ? 'active' : matched.status,
+    };
+
+    let nextActiveSession = get().activeSession;
+    if (shouldStartNow) {
+      nextActiveSession = {
+        bookingId: matched.id,
+        chargerId: matched.chargerId,
+        chargerTitle: matched.chargerTitle,
+        startedAt: verifiedAt,
+        durationMinutes: matched.slot.durationHours * 60,
+        elapsedSeconds: 0,
+        status: 'charging',
+        energyDeliveredKwh: 0.1,
+        currentPowerKw: matched.powerKw,
+        manualConfirmedStart: true,
+        manualConfirmedEnd: false,
+      };
+    }
+
+    set((state) => ({
+      activeSession: nextActiveSession,
+      bookings: state.bookings.map((b) =>
+        b.id === matched.id ? updatedBooking : b
+      ),
+    }));
+    broadcastState({ bookings: get().bookings, activeSession: get().activeSession });
+
+    return {
+      ok: true,
+      message: shouldStartNow
+        ? `OTP verified for ${matched.driverName} (${matched.vehicleModel}). Charging service has started!`
+        : `Verified ${matched.driverName} (${matched.vehicleModel}) for ${matched.slot.startTime}–${matched.slot.endTime}.`,
+      booking: updatedBooking,
+    };
+  },
 
   startSession: (bookingId) => {
     const booking = get().bookings.find((b) => b.id === bookingId);
-    if (!booking) return;
+    if (!booking || !booking.otpVerifiedByHost) return;
 
     const newSession: ActiveSession = {
       bookingId,
@@ -244,6 +347,7 @@ export const useVoltStore = create<VoltStore>((set, get) => ({
         b.id === bookingId ? { ...b, status: 'active' } : b
       ),
     }));
+    broadcastState({ bookings: get().bookings, activeSession: get().activeSession });
   },
 
   endSession: () => {
@@ -256,6 +360,7 @@ export const useVoltStore = create<VoltStore>((set, get) => ({
         b.id === session.bookingId ? { ...b, status: 'completed' } : b
       ),
     }));
+    broadcastState({ bookings: get().bookings, activeSession: null });
   },
 
   tickSession: () => {
@@ -296,3 +401,14 @@ export const useVoltStore = create<VoltStore>((set, get) => ({
       ),
     })),
 }));
+
+if (syncChannel) {
+  syncChannel.onmessage = (event) => {
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
+    useVoltStore.setState((prev) => ({
+      ...(data.bookings ? { bookings: data.bookings } : {}),
+      ...(data.activeSession !== undefined ? { activeSession: data.activeSession } : {}),
+    }));
+  };
+}

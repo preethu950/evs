@@ -15,6 +15,8 @@ import {
   ShieldCheck,
   ChevronRight,
   ArrowRight,
+  KeyRound,
+  Lock,
 } from 'lucide-react';
 import { useVoltStore } from '@/lib/store';
 import { Booking } from '@/lib/types';
@@ -148,7 +150,15 @@ export default function DriverDashboardPage() {
 
             <div className="flex flex-col gap-2">
               <button
-                onClick={endSession}
+                onClick={() => {
+                  const endedBooking = bookings.find(
+                    (b) => b.id === activeSession.bookingId
+                  );
+                  endSession();
+                  if (endedBooking) {
+                    setSelectedReceipt({ ...endedBooking, status: 'completed' });
+                  }
+                }}
                 className="w-full py-2.5 rounded-pill bg-red-600 hover:bg-red-700 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-2"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
@@ -178,10 +188,22 @@ export default function DriverDashboardPage() {
                 key={b.id}
                 className="bg-white dark:bg-charcoal-900 rounded-card p-5 border border-softgrey-border dark:border-softgrey-borderDark shadow-soft space-y-4"
               >
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-semibold text-electric uppercase tracking-wider block mb-1">
-                      {b.status === 'active' ? '● In Session' : 'Confirmed'}
+                    <span
+                      className={`text-[11px] font-semibold uppercase tracking-wider block mb-1 ${
+                        b.status === 'active'
+                          ? 'text-electric'
+                          : b.otpVerifiedByHost
+                          ? 'text-electric'
+                          : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                    >
+                      {b.status === 'active'
+                        ? '● In Session'
+                        : b.otpVerifiedByHost
+                        ? '● Verified by Host'
+                        : '● Awaiting Host OTP Check'}
                     </span>
                     <h3 className="font-display font-bold text-base text-charcoal dark:text-white">
                       {b.chargerTitle}
@@ -192,7 +214,7 @@ export default function DriverDashboardPage() {
                     </p>
                   </div>
 
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
                     <span className="text-[10px] text-charcoal-400 block">OTP Code</span>
                     <span className="font-mono text-base font-bold text-charcoal dark:text-white">
                       {b.bookingCode}
@@ -211,13 +233,28 @@ export default function DriverDashboardPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs pt-1">
+                {b.status === 'confirmed' && !b.otpVerifiedByHost && (
+                  <div className="p-2.5 rounded-btn bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="text-amber-800 dark:text-amber-300 flex items-center gap-1.5 font-medium">
+                      <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                      Share <strong className="font-mono">{b.bookingCode}</strong> with host on arrival — host enters OTP to start service
+                    </span>
+                    <Link
+                      href="/host/dashboard"
+                      className="font-semibold text-charcoal dark:text-white underline hover:text-electric"
+                    >
+                      Verify in Host Portal →
+                    </Link>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
                   <div>
                     <span className="text-charcoal-400">Host: </span>
                     <strong className="text-charcoal dark:text-white">{b.hostName}</strong>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => setDisputeBooking(b)}
                       className="px-2.5 py-1 text-xs text-charcoal-500 hover:text-charcoal dark:hover:text-white"
@@ -226,13 +263,25 @@ export default function DriverDashboardPage() {
                       Report Issue
                     </button>
                     {b.status === 'confirmed' && !activeSession && (
-                      <button
-                        onClick={() => startSession(b.id)}
-                        className="px-3.5 py-1.5 rounded-pill bg-electric hover:bg-electric-hover text-white text-xs font-semibold transition-colors flex items-center gap-1"
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                        <span>Plug In & Start</span>
-                      </button>
+                      b.otpVerifiedByHost ? (
+                        <button
+                          onClick={() => startSession(b.id)}
+                          className="px-3.5 py-1.5 rounded-pill bg-electric hover:bg-electric-hover text-white text-xs font-semibold transition-colors flex items-center gap-1"
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>Plug In & Start</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          title="Host must verify your OTP in Host Portal before charging starts"
+                          className="px-3.5 py-1.5 rounded-pill bg-offwhite-200 dark:bg-charcoal-800 text-charcoal-400 text-xs font-semibold flex items-center gap-1 cursor-not-allowed"
+                        >
+                          <Lock className="w-3 h-3" />
+                          <span>Awaiting Host OTP</span>
+                        </button>
+                      )
                     )}
                     {b.status === 'confirmed' && (
                       <button
