@@ -18,6 +18,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { DynamicMap } from '@/components/map/DynamicMap';
+import { ChargerCard } from '@/components/explore/ChargerCard';
 import { useVoltStore } from '@/lib/store';
 import { AreaName } from '@/lib/types';
 
@@ -31,15 +32,15 @@ const POPULAR_LOCALITIES: { name: AreaName; coords: [number, number] }[] = [
 
 export default function HomePage() {
   const router = useRouter();
-  const { chargers, setSelectedArea } = useVoltStore();
+  const { chargers, resetFilters } = useVoltStore();
   const [selectedLocality, setSelectedLocality] = useState<string>('Whitefield');
+  const [feedFilter, setFeedFilter] = useState<'All' | string>('All');
   const [flyCoords, setFlyCoords] = useState<[number, number] | null>([12.9698, 77.7499]);
   const [customSearch, setCustomSearch] = useState('');
 
   const handleLocalityClick = (item: { name: AreaName; coords: [number, number] }) => {
     setSelectedLocality(item.name);
     setFlyCoords(item.coords);
-    setSelectedArea(item.name);
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -50,6 +51,11 @@ export default function HomePage() {
       router.push(`/explore?area=${encodeURIComponent(selectedLocality)}`);
     }
   };
+
+  const featuredFeedChargers =
+    feedFilter === 'All'
+      ? chargers.slice(0, 6)
+      : chargers.filter((c) => c.area === feedFilter).slice(0, 6);
 
   return (
     <div className="flex flex-col w-full">
@@ -132,9 +138,10 @@ export default function HomePage() {
               <div className="flex flex-wrap items-center gap-4 pt-1">
                 <Link
                   href="/explore"
+                  onClick={() => resetFilters()}
                   className="px-5 py-2.5 rounded-pill bg-charcoal text-white dark:bg-white dark:text-charcoal font-semibold text-sm hover:opacity-90 transition-opacity"
                 >
-                  Explore All 30 Chargers
+                  Explore All {chargers.length} Chargers
                 </Link>
                 <Link
                   href="/host"
@@ -427,8 +434,72 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Live Bengaluru Demo Feed */}
+      <section id="demo-feed" className="py-16 lg:py-20 bg-white dark:bg-charcoal-900 border-b border-softgrey-border dark:border-softgrey-borderDark">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-pill bg-offwhite-100 dark:bg-charcoal-800 border border-softgrey-border dark:border-softgrey-borderDark">
+                <span className="w-1.5 h-1.5 rounded-full bg-electric" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-charcoal-600 dark:text-charcoal-300">
+                  Live Demo Feed
+                </span>
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-charcoal dark:text-white">
+                Neighbourhood chargers ready to book
+              </h2>
+              <p className="text-xs sm:text-sm text-charcoal-500 dark:text-charcoal-400">
+                Sample verified driveways, apartment bays, and cafe wallboxes from our {chargers.length} simulated Bengaluru listings.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setFeedFilter('All')}
+                className={`px-3 py-1.5 rounded-pill text-xs font-semibold transition-all border ${
+                  feedFilter === 'All'
+                    ? 'bg-charcoal text-white dark:bg-white dark:text-charcoal border-transparent'
+                    : 'bg-transparent text-charcoal-600 dark:text-charcoal-300 border-softgrey-border dark:border-softgrey-borderDark hover:border-charcoal-400'
+                }`}
+              >
+                All Hubs ({chargers.length})
+              </button>
+              {POPULAR_LOCALITIES.slice(0, 4).map((loc) => (
+                <button
+                  key={loc.name}
+                  type="button"
+                  onClick={() => setFeedFilter(loc.name)}
+                  className={`px-3 py-1.5 rounded-pill text-xs font-medium transition-all border ${
+                    feedFilter === loc.name
+                      ? 'bg-charcoal text-white dark:bg-white dark:text-charcoal border-transparent font-semibold'
+                      : 'bg-transparent text-charcoal-600 dark:text-charcoal-300 border-softgrey-border dark:border-softgrey-borderDark hover:border-charcoal-400'
+                  }`}
+                >
+                  {loc.name}
+                </button>
+              ))}
+              <Link
+                href="/explore"
+                onClick={() => resetFilters()}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-electric hover:underline"
+              >
+                <span>View all {chargers.length}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {featuredFeedChargers.map((charger) => (
+              <ChargerCard key={charger.id} charger={charger} />
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Host CTA Section */}
-      <section className="py-20 bg-white dark:bg-charcoal-900">
+      <section className="py-20 bg-offwhite dark:bg-charcoal-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="bg-charcoal text-white dark:bg-charcoal-800 rounded-card p-8 sm:p-12 lg:p-16 relative overflow-hidden">
             <div className="max-w-2xl space-y-6 relative z-10">

@@ -2,12 +2,10 @@
 
 import React from 'react';
 import {
-  SlidersHorizontal,
   RotateCcw,
   ShieldCheck,
-  Zap,
-  Check,
-  ChevronDown,
+  Search,
+  X,
 } from 'lucide-react';
 import { useVoltStore } from '@/lib/store';
 import { AreaName, ConnectorType, PowerRating } from '@/lib/types';
@@ -29,17 +27,18 @@ const POWERS: PowerRating[] = [3.3, 7.4, 11, 22];
 export const FilterBar: React.FC = () => {
   const {
     filters,
+    setSearchQuery,
     setSelectedArea,
     toggleConnectorType,
     togglePowerRating,
     setMaxPrice,
     setOnlyVerified,
     setInstantBookOnly,
-    setAvailableNowOnly,
     resetFilters,
   } = useVoltStore();
 
   const activeFiltersCount =
+    (filters.searchQuery.trim() ? 1 : 0) +
     (filters.selectedArea !== 'All' ? 1 : 0) +
     filters.connectorTypes.length +
     filters.powerRatings.length +
@@ -51,10 +50,33 @@ export const FilterBar: React.FC = () => {
   return (
     <div className="bg-white dark:bg-charcoal-900 border-b border-softgrey-border dark:border-softgrey-borderDark py-3 px-4 sm:px-6 sticky top-16 z-30 shadow-xs">
       <div className="flex flex-col gap-3">
-        {/* Top Row: Localities & Quick Pills */}
-        <div className="flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
+        {/* Top Row: Inline Search, Localities & Reset */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          {/* Search Input */}
+          <div className="relative w-full md:w-64 shrink-0">
+            <Search className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={filters.searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search area, station, Type 2..."
+              aria-label="Search chargers"
+              className="w-full pl-8 pr-7 py-1.5 rounded-pill text-xs bg-offwhite-100 dark:bg-charcoal-800 border border-softgrey-border dark:border-softgrey-borderDark text-charcoal dark:text-white placeholder:text-charcoal-400 focus:outline-none focus:border-charcoal dark:focus:border-white"
+            />
+            {filters.searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search query"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-charcoal-400 hover:text-charcoal dark:hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
           {/* Locality Selector Chips */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {BANGALORE_AREAS.map((area) => {
               const isSelected = filters.selectedArea === area;
               return (
@@ -77,7 +99,7 @@ export const FilterBar: React.FC = () => {
           {activeFiltersCount > 0 && (
             <button
               onClick={resetFilters}
-              className="flex items-center gap-1 text-xs text-charcoal-500 hover:text-charcoal dark:hover:text-white shrink-0 ml-auto"
+              className="flex items-center gap-1 text-xs font-medium text-charcoal-600 dark:text-charcoal-300 hover:text-charcoal dark:hover:text-white shrink-0 md:ml-auto"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Reset ({activeFiltersCount})</span>
